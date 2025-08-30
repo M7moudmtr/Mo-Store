@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>تفاصيل المنتج</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <nav>
+    <div><a href="./index.html">Mo Store</a></div>
+    <div class="row" style="gap:12px">
+      <a href="./product.html">المنتجات</a>
+      <a href="./wishlist.html">المفضلة (<span id="wish-count">0</span>)</a>
+      <a href="./cart.html">السلة (<span id="cart-count">0</span>)</a>
+    </div>
+  </nav>
+</header>
+
+<main class="container">
+  <div id="product-box"></div>
+  <section style="margin-top:24px">
+    <h3>منتجات ذات صلة</h3>
+    <div class="grid" id="related"></div>
+  </section>
+</main>
+
+<footer class="footer"></footer>
+<div id="toast" class="toast"></div>
+
+<script src="common.js"></script>
+<script>
+const $ = s=>document.querySelector(s);
+updateCounters();
+const id = new URLSearchParams(location.search).get('id');
+let PRODUCTS=[];
+
+async function load(){ try{ const r=await fetch('products.json',{cache:'no-store'}); PRODUCTS=await r.json(); }catch{ PRODUCTS=[]; } }
+
+function view(p){
+  const priceBase = fmt.format(p.price);
+  const hasDisc = p.discount && p.discount>0 && p.discount<100;
+  const final = hasDisc ? fmt.format(p.price*(100-p.discount)/100) : priceBase;
+
+  document.getElementById('product-box').innerHTML = `
+    <div class="card" style="overflow:visible">
+      ${hasDisc ? `<div class="badge">خصم ${p.discount}%</div>` : ``}
+      <img src="${p.image}" alt="${p.name}" style="max-height:420px;object-fit:cover">
+      <div class="p">
+        <div class="row" style="justify-content:space-between">
+          <h1 style="margin:0">${p.name}</h1>
+          <div class="price">${final}${hasDisc?` <span class="muted" style="text-decoration:line-through">${priceBase}</span>`:''}</div>
+        </div>
+        <p class="muted">${p.description||''}</p>
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+          <button class="btn" onclick="addToCartById('${p.id}',1)">أضف للسلة</button>
+          <button class="pill" id="wish">${getWish().includes(p.id)?'❤️ في المفضلة':'🤍 أضف للمفضلة'}</button>
+          <a class="pill" href="./cart.html">اذهب للسلة</a>
+        </div>
+        ${p.paymentLink ? `<div class="row" style="margin-top:8px">
+          <a class="btn" href="${p.paymentLink}" target="_blank" rel="noopener">ادفع الآن (رابط المنتج)</a></div>` : ``}
+      </div>
+    </div>`;
+
+  document.getElementById('wish').onclick=()=>{
+    const on = toggleWish(p.id);
+    document.getElementById('wish').textContent = on ? '❤️ في المفضلة' : '🤍 أضف للمفضلة';
+    toast('تم التحديث في المفضلة');
+  };
+
+  const rel = PRODUCTS.filter(x=>x.category===p.category && x.id!==p.id).slice(0,4);
+  document.getElementById('related').innerHTML = rel.map(x=>`
+    <div class="card">
+      ${x.discount?`<div class="badge">خصم ${x.discount}%</div>`:''}
+      <img src="${x.image}" alt="${x.name}">
+      <div class="p">
+        <div class="row" style="justify-content:space-between">
+          <a href="product.html?id=${encodeURIComponent(x.id)}"><strong>${x.name}</strong></a>
+          <div class="price">${fmt.format(x.price)}</div>
+        </div>
+        <div class="row" style="justify-content:space-between">
+          <button class="btn" onclick="addToCartById('${x.id}',1)">أضف</button>
+          <a class="pill" href="product.html?id=${encodeURIComponent(x.id)}">التفاصيل</a>
+        </div>
+      </div>
+    </div>
+  `).join('') || `<div class="empty">لا توجد عناصر ذات صلة.</div>`;
+}
+
+(async()=>{
+  await load();
+  const p = PRODUCTS.find(x=>x.id===id);
+  if(!p){ document.getElementById('product-box').innerHTML='<div class="empty">المنتج غير موجود</div>'; return; }
+  view(p);
+})();
+</script>
+</body>
+</html>

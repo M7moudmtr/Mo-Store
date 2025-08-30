@@ -1,0 +1,29 @@
+[
+  {
+    "id": "sku-hoodie-black-m",
+    "name": "Hoodie Basic - Black (M)",
+    "price": 799.0,
+    "currency": "EGP",
+    "image": "assets/hoodie.jpg",
+    "description": "Cotton hoodie, regular fit.",
+    "paymentLink": ""
+  },
+  {
+    "id": "sku-shirt-white-l",
+    "name": "Shirt Cotton - White (L)",
+    "price": 549.0,
+    "currency": "EGP",
+    "image": "assets/shirt.jpg",
+    "description": "Classic white shirt, breathable fabric.",
+    "paymentLink": ""
+  },
+  {
+    "id": "sku-cap-blue-os",
+    "name": "Cap - Navy",
+    "price": 199.0,
+    "currency": "EGP",
+    "image": "assets/cap.jpg",
+    "description": "Adjustable cap for everyday use.",
+    "paymentLink": ""
+  }
+]

@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>سلة المشتريات</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <nav>
+    <div><a href="./index.html">Mo Store</a></div>
+    <div class="row" style="gap:12px">
+      <a href="./product.html">المنتجات</a>
+      <a href="./wishlist.html">المفضلة (<span id="wish-count">0</span>)</a>
+      <a href="./cart.html">السلة (<span id="cart-count">0</span>)</a>
+    </div>
+  </nav>
+</header>
+
+<main class="container">
+  <h1>سلة المشتريات</h1>
+  <div id="cart-view"></div>
+
+  <h2 style="margin-top:20px">بيانات الشحن</h2>
+  <form class="form" id="checkout-form">
+    <div class="row" style="gap:16px;flex-wrap:wrap">
+      <label style="flex:1;min-width:220px">الاسم الكامل
+        <input required name="fullName" placeholder="اسمك">
+      </label>
+      <label style="flex:1;min-width:220px">الهاتف (واتساب)
+        <input required name="phone" placeholder="+20xxxxxxxxxx">
+      </label>
+    </div>
+    <label>العنوان
+      <input required name="address" placeholder="المحافظة، المدينة، الشارع، أقرب علامة">
+    </label>
+    <div class="row" style="gap:16px;flex-wrap:wrap">
+      <label style="flex:1;min-width:200px">طريقة الدفع
+        <select name="paymentMethod">
+          <option value="cod">دفع عند الاستلام (COD)</option>
+          <option value="link">رابط دفع (إن وُجد)</option>
+        </select>
+      </label>
+      <label style="flex:1;min-width:200px">كوبون خصم
+        <input name="coupon" placeholder="مثال: SAVE10">
+      </label>
+    </div>
+    <label>ملاحظات
+      <textarea name="notes" rows="2" placeholder="أي تفاصيل إضافية للطلب"></textarea>
+    </label>
+    <button class="btn" type="submit">تأكيد الطلب</button>
+    <div class="muted">هذا نموذج بدون خادم. الدفع الإلكتروني عبر روابط ثابتة لكل منتج فقط.</div>
+  </form>
+  <div id="result" style="margin-top:16px"></div>
+</main>
+
+<footer class="footer"></footer>
+<div id="toast" class="toast"></div>
+
+<script src="common.js"></script>
+<script>
+updateCounters();
+const cartView = document.getElementById('cart-view');
+const form = document.getElementById('checkout-form');
+const result = document.getElementById('result');
+
+async function catalog(){ try{ const r=await fetch('products.json',{cache:'no-store'}); return await r.json(); }catch{ return []; } }
+function money(n){ return fmt.format(n||0); }
+
+async function renderCart(){
+  const cart=getCart();
+  if(!cart.length){ cartView.innerHTML='<div class="empty">السلة فارغة</div>'; return; }
+  const cat = await catalog();
+  let subtotal=0;
+  const rows=cart.map(it=>{
+    const fromCat = cat.find(x=>x.id===it.id) || {};
+    const unit = (it.price ?? fromCat.price ?? 0);
+    const name = (it.name  ?? fromCat.name  ?? it.id);
+    const qty  = Math.max(1, it.qty||1);
+    const line = unit*qty; subtotal+=line;
+    it.price=unit; it.name=name; it.qty=qty; // ثبّت التصحيحات
+    return `<tr>
+      <td>${name}</td>
+      <td>${money(unit)}</td>
+      <td><input type="number" min="1" value="${qty}" onchange="setQty('${it.id}', this.value); renderCart();"></td>
+      <td>${money(line)}</td>
+      <td><button class="pill" onclick="removeFromCart('${it.id}'); renderCart();">حذف</button></td>
+    </tr>`;
+  }).join('');
+  saveCart(cart);
+  const shipping = subtotal>1000?0:50;
+  const total = subtotal+shipping;
+  cartView.innerHTML = `
+    <table class="table">
+      <thead><tr><th>المنتج</th><th>السعر</th><th>الكمية</th><th>الإجمالي</th><th></th></tr></thead>
+      <tbody>${rows}</tbody>
+      <tfoot>
+        <tr><th colspan="3" style="text-align:left">المجموع</th><th>${money(subtotal)}</th><th></th></tr>
+        <tr><th colspan="3" style="text-align:left">الشحن</th><th>${money(shipping)}</th><th></th></tr>
+        <tr><th colspan="3" style="text-align:left">الإجمالي</th><th>${money(total)}</th><th></th></tr>
+      </tfoot>
+    </table>`;
+}
+renderCart();
+
+form.addEventListener('submit', async (e)=>{
+  e.preventDefault();
+  const cat = await catalog();
+  const cart=getCart(); if(!cart.length) return toast('السلة فارغة');
+  const data = Object.fromEntries(new FormData(form).entries());
+
+  let subtotal = cart.reduce((s,i)=>s+(i.price||0)*(i.qty||1),0);
+  if((data.coupon||'').toUpperCase()==='SAVE10'){ subtotal = subtotal*0.9; }
+  const shipping = subtotal>1000?0:50;
+  const total = subtotal + shipping;
+
+  const msg = `طلب جديد%0Aالاسم: ${encodeURIComponent(data.fullName)}%0Aهاتف: ${encodeURIComponent(data.phone)}%0Aعنوان: ${encodeURIComponent(data.address)}%0Aالإجمالي: ${total} EGP%0Aالدفع: ${data.paymentMethod}%0A---%0Aبنود:%0A`+
+    cart.map(i=>`- ${encodeURIComponent(i.name||i.id)} x${i.qty} = ${i.price*i.qty}`).join('%0A')+
+    (data.notes? `%0Aملاحظات: ${encodeURIComponent(data.notes)}` : '');
+  const wa = `https://web.whatsapp.com/?text=${msg}`;
+
+  let payHint='';
+  if(data.paymentMethod==='link' && cart.length===1){
+    const p = cat.find(x=>x.id===cart[0].id);
+    if(p && p.paymentLink){ payHint = `<p><a class="btn" href="${p.paymentLink}" target="_blank">ادفع الآن</a></p>`; }
+    else payHint = `<p class="muted">لا يوجد رابط دفع مخصص لهذا المنتج.</p>`;
+  }
+
+  result.innerHTML = `<div class="form">
+    <h3>تم استلام طلبك ✅</h3>
+    <p><a class="btn" href="${wa}" target="_blank">إرسال تفاصيل الطلب عبر واتساب</a></p>
+    ${payHint}
+    <small class="muted">لا يوجد خادم. تم الاعتماد على localStorage وروابط دفع ثابتة (اختياري).</small>
+  </div>`;
+
+  localStorage.removeItem('store_cart_v1'); renderCart(); updateCounters();
+});
+</script>
+</body>
+</html>

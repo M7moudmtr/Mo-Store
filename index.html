@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mo Store — الصفحة الرئيسية</title>
+  <meta name="description" content="متجر عربي يعمل بـ HTML/CSS/JS فقط — منتجات، بحث، تصفية، سلة ومفضلة.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <nav>
+    <div><a href="./index.html">Mo Store</a></div>
+    <div class="row" style="gap:12px">
+      <a href="./product.html">المنتجات</a>
+      <a href="./wishlist.html">المفضلة (<span id="wish-count">0</span>)</a>
+      <a href="./cart.html">السلة (<span id="cart-count">0</span>)</a>
+    </div>
+  </nav>
+</header>
+
+<main class="container">
+  <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:10px">
+    <div class="row" style="gap:8px;flex:1;min-width:260px">
+      <input id="search" placeholder="....ابحث عن منتج">
+      <button class="btn" id="do-search">بحث</button>
+    </div>
+    <div class="row" style="gap:8px">
+      <select id="category"><option value="">كل التصنيفات</option></select>
+      <select id="price">
+        <option value="">كل الأسعار</option>
+        <option value="0-300">حتى 300</option>
+        <option value="300-600">300 - 600</option>
+        <option value="600-100000">600+</option>
+      </select>
+      <select id="sort">
+        <option value="popular">الأكثر شيوعًا</option>
+        <option value="price-asc">السعر: من الأقل للأعلى</option>
+        <option value="price-desc">السعر: من الأعلى للأقل</option>
+        <option value="name-asc">الاسم: أ-ي</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="grid" id="products"></div>
+
+  <div class="row" style="margin-top:16px;justify-content:center;gap:12px">
+    <button id="prev" class="pill">السابق</button>
+    <div class="muted"><span id="page-now">1</span> / <span id="page-total">1</span></div>
+    <button id="next" class="pill">التالي</button>
+  </div>
+</main>
+
+<footer class="footer">
+  <div>© <span id="y"></span> Mo Store — HTML/CSS/JS فقط</div>
+</footer>
+<div id="toast" class="toast"></div>
+
+<script src="common.js"></script>
+<script>
+const $ = s=>document.querySelector(s);
+let PRODUCTS=[], CATEGORIES=[]; const perPage=8; let page=1;
+
+function skeletons(n=8){
+  document.getElementById('products').innerHTML =
+  Array.from({length:n}).map(()=>`
+    <div class="card">
+      <div class="skeleton" style="width:100%;aspect-ratio:4/3;border-bottom:1px solid var(--border)"></div>
+      <div class="p">
+        <div class="skeleton" style="height:16px;width:70%"></div>
+        <div class="skeleton" style="height:14px;width:40%"></div>
+        <div class="row"><div class="skeleton" style="height:36px;width:48%"></div><div class="skeleton" style="height:36px;width:48%"></div></div>
+      </div>
+    </div>`).join('');
+}
+
+async function loadProducts(){
+  try{ const r=await fetch('products.json',{cache:'no-store'}); PRODUCTS=await r.json(); }
+  catch{ PRODUCTS=[]; }
+  CATEGORIES=[...new Set(PRODUCTS.map(p=>p.category).filter(Boolean))];
+  const catSel=$('#category'); CATEGORIES.forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent=c;catSel.appendChild(o);});
+}
+
+function applyFilters(list){
+  const q=($('#search').value||'').toLowerCase().trim();
+  const cat=$('#category').value; const pr=$('#price').value;
+  let res=list.filter(p=> (p.name?.toLowerCase().includes(q) || p.description?.toLowerCase().includes(q)));
+  if(cat) res=res.filter(p=>p.category===cat);
+  if(pr){ const [a,b]=pr.split('-').map(Number); res=res.filter(p=>p.price>=a&&p.price<=b); }
+  const sort=$('#sort').value;
+  if(sort==='price-asc') res.sort((a,b)=>a.price-b.price);
+  else if(sort==='price-desc') res.sort((a,b)=>b.price-a.price);
+  else if(sort==='name-asc') res.sort((a,b)=>(a.name||'').localeCompare(b.name||'','ar'));
+  else res.sort((a,b)=>(b.popular||0)-(a.popular||0));
+  return res;
+}
+function paginate(list,p,n){ const total=Math.max(1,Math.ceil(list.length/n)); page=Math.min(Math.max(1,p),total); $('#page-now').textContent=page; $('#page-total').textContent=total; const start=(page-1)*n; return list.slice(start,start+n); }
+
+function cardHTML(p){
+  const wished = getWish().includes(p.id);
+  const price = fmt.format(p.price);
+  const hasDisc = p.discount && p.discount>0 && p.discount<100;
+  const finalPrice = hasDisc ? fmt.format(p.price*(100-p.discount)/100) : price;
+  return `
+    <div class="card" aria-label="${p.name}">
+      ${hasDisc?`<div class="badge">خصم ${p.discount}%</div>`:''}
+      <button class="wish" title="${wished?'إزالة من المفضلة':'أضف للمفضلة'}"
+        onclick="(function(b){b.textContent=toggleWish('${p.id}')?'❤️':'🤍';toast('تم التحديث في المفضلة');})(this)">
+        ${wished?'❤️':'🤍'}
+      </button>
+      <img loading="lazy" src="${p.image}" alt="${p.name}">
+      <div class="p">
+        <div class="row" style="justify-content:space-between">
+          <a href="product.html?id=${encodeURIComponent(p.id)}" style="text-decoration:none;color:inherit"><strong>${p.name}</strong></a>
+          <div class="price">${finalPrice}${hasDisc?` <span class="muted" style="text-decoration:line-through">${price}</span>`:''}</div>
+        </div>
+        <p class="muted" title="${p.description||''}">${(p.description||'').slice(0,70)}${(p.description||'').length>70?'…':''}</p>
+        <div class="row" style="justify-content:space-between">
+          <button class="btn" onclick="addToCartById('${p.id}',1)">أضف للسلة</button>
+          <a class="pill" href="product.html?id=${encodeURIComponent(p.id)}">التفاصيل</a>
+        </div>
+      </div>
+    </div>`;
+}
+
+function render(){
+  const filtered=applyFilters(PRODUCTS);
+  const pageItems=paginate(filtered,page,perPage);
+  document.getElementById('products').innerHTML = pageItems.map(cardHTML).join('') || '<div class="card"><div class="p">لا توجد نتائج مطابقة.</div></div>';
+}
+
+document.getElementById('do-search').onclick=()=>{page=1;render();}
+document.getElementById('category').onchange=()=>{page=1;render();}
+document.getElementById('price').onchange=()=>{page=1;render();}
+document.getElementById('sort').onchange=()=>render();
+document.getElementById('prev').onclick=()=>{page--;render();}
+document.getElementById('next').onclick=()=>{page++;render();}
+document.getElementById('y').textContent=new Date().getFullYear();
+
+updateCounters();
+skeletons();
+(async()=>{ await loadProducts(); render(); })();
+</script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+
+:root { --max: 1100px; --pad: 16px; font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #f7f7f8; color: #111; }
+header { background: #111; color: #fff; }
+nav { max-width: var(--max); margin: 0 auto; padding: 12px var(--pad); display: flex; gap: 12px; align-items: center; justify-content: space-between; }
+nav a { color: #fff; text-decoration: none; font-weight: 600; }
+.container { max-width: var(--max); margin: 24px auto; padding: 0 var(--pad); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+.card { background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; }
+.card img { width: 100%; aspect-ratio: 4/3; object-fit: cover; background: #eaeaea; }
+.card .p { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.price { font-weight: 700; }
+.btn { display: inline-block; border: 1px solid #111; background: #111; color: #fff; padding: 10px 14px; border-radius: 10px; cursor: pointer; text-decoration: none; text-align: center; }
+.btn.outline { background: #fff; color: #111; }
+.row { display: flex; gap: 12px; align-items: center; }
+.footer { color: #555; padding: 24px; text-align: center; }
+.table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 14px; overflow: hidden; }
+.table th, .table td { padding: 12px; border-bottom: 1px solid #eee; text-align: left; }
+.badge { padding: 4px 8px; background: #eef2ff; border: 1px solid #c7d2fe; color: #3730a3; border-radius: 8px; font-size: 12px; }
+input, select { padding: 10px; border-radius: 10px; border: 1px solid #ddd; width: 100%; }
+label { font-size: 14px; color: #333; }
+.form { display: grid; gap: 10px; background: #fff; border: 1px solid #e5e7eb; padding: 16px; border-radius: 14px; }
+.alert { padding: 12px; background: #ecfccb; border: 1px solid #a3e635; color: #3f6212; border-radius: 12px; }
+.empty { color: #666; text-align: center; padding: 40px; background: #fff; border: 1px solid #eee; border-radius: 14px; }
+small.muted { color: #666; }
